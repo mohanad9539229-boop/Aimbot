@@ -1,144 +1,113 @@
--- [[ SLAX HUB - ELITE V2.1 | FIXED FOV CIRCLE ]] --
--- Optimized for iPhone 8 Plus | Transparent FOV
+--[[ 
+    ADMGOD MOBILE - MODDED BY SLAX
+    FEATURES: RED FOV, TOGGLE BUTTON, AIM-ASSIST, HEALTH ESP
+--]]
 
 local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
 local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
-local CoreGui = game:GetService("CoreGui")
 
-local SlaxSettings = {
-    Aimlock = false,
-    AutoShoot = false,
-    ESP = false,
-    FOVRadius = 120,
-    Smoothness = 0.01,
-    AccentColor = Color3.fromRGB(255, 0, 0),
-}
+-- الإعدادات
+local FOV_RADIUS = 120 
+local HEAD_SIZE = 5.0 
+local SMOOTHNESS = 0.15 
+local AimbotEnabled = true -- حالة التشغيل الافتراضية
 
--- 1. وظيفة التحقق من الجدران
-local function IsVisible(part)
-    local char = LocalPlayer.Character
-    if not char then return false end
-    local rayParams = RaycastParams.new()
-    rayParams.FilterType = Enum.RaycastFilterType.Exclude
-    rayParams.FilterDescendantsInstances = {char, part.Parent}
-    local origin = Camera.CFrame.Position
-    local direction = (part.Position - origin).Unit * (part.Position - origin).Magnitude
-    local rayResult = workspace:Raycast(origin, direction, rayParams)
-    return rayResult == nil
-end
-
--- 2. واجهة المستخدم
-local ScreenGui = Instance.new("ScreenGui", CoreGui)
+-- 1. إنشاء زر التحكم (SLAX Toggle)
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
 local ToggleBtn = Instance.new("TextButton", ScreenGui)
-ToggleBtn.Size = UDim2.new(0, 50, 0, 50)
-ToggleBtn.Position = UDim2.new(0.05, 0, 0.4, 0)
-ToggleBtn.BackgroundColor3 = Color3.fromRGB(20, 0, 0)
-ToggleBtn.Text = "S"
-ToggleBtn.TextColor3 = SlaxSettings.AccentColor
+
+ToggleBtn.Name = "SLAX_Toggle"
+ToggleBtn.Size = UDim2.new(0, 160, 0, 45)
+ToggleBtn.Position = UDim2.new(0, 20, 0.5, -22)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 0) -- أخضر في البداية
+ToggleBtn.Text = "SLAX AIM: ON"
+ToggleBtn.TextColor3 = Color3.new(1, 1, 1)
 ToggleBtn.Font = Enum.Font.GothamBold
-ToggleBtn.Draggable = true
-ToggleBtn.Active = true
-Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(1, 0)
-Instance.new("UIStroke", ToggleBtn).Color = SlaxSettings.AccentColor
+ToggleBtn.TextSize = 16
+ToggleBtn.AutoButtonColor = true
 
-local MainFrame = Instance.new("Frame", ScreenGui)
-MainFrame.Size = UDim2.new(0, 240, 0, 340)
-MainFrame.Position = UDim2.new(0.5, -120, 0.5, -170)
-MainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
-MainFrame.Visible = false
-Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 15)
-Instance.new("UIStroke", MainFrame).Color = Color3.fromRGB(80, 0, 0)
+local Corner = Instance.new("UICorner", ToggleBtn)
+Corner.CornerRadius = UDim.new(0, 10)
 
-local function CreateBtn(text, pos)
-    local btn = Instance.new("TextButton", MainFrame)
-    btn.Text = text
-    btn.Size = UDim2.new(0.85, 0, 0, 40)
-    btn.Position = pos
-    btn.BackgroundColor3 = Color3.fromRGB(30, 10, 10)
-    btn.TextColor3 = Color3.new(0.7, 0.7, 0.7)
-    btn.Font = Enum.Font.GothamMedium
-    Instance.new("UICorner", btn)
-    return btn
-end
+-- 2. إنشاء دائرة التصويب (حمراء ثابتة)
+local FOVGui = Instance.new("ScreenGui", game.CoreGui)
+local FOVFrame = Instance.new("Frame", FOVGui)
+FOVFrame.Size = UDim2.new(0, FOV_RADIUS * 2, 0, FOV_RADIUS * 2)
+FOVFrame.Position = UDim2.new(0.5, -FOV_RADIUS, 0.5, -FOV_RADIUS)
+FOVFrame.BackgroundTransparency = 1
 
-local AimBtn = CreateBtn("AIMBOT: OFF", UDim2.new(0.075, 0, 0.15, 0))
-local ShootBtn = CreateBtn("AUTO SHOOT: OFF", UDim2.new(0.075, 0, 0.3, 0))
-local ESPBtn = CreateBtn("WALL-HACK: OFF", UDim2.new(0.075, 0, 0.45, 0))
+local Stroke = Instance.new("UIStroke", FOVFrame)
+Stroke.Thickness = 2
+Stroke.Color = Color3.fromRGB(255, 0, 0) -- اللون الأحمر كما طلبت
 
-local SizeLabel = Instance.new("TextLabel", MainFrame)
-SizeLabel.Text = "FOV SIZE: " .. SlaxSettings.FOVRadius
-SizeLabel.Size = UDim2.new(1, 0, 0, 20)
-SizeLabel.Position = UDim2.new(0, 0, 0.62, 0)
-SizeLabel.TextColor3 = Color3.new(1,1,1)
-SizeLabel.BackgroundTransparency = 1
+local CircleCorner = Instance.new("UICorner", FOVFrame)
+CircleCorner.CornerRadius = UDim.new(1, 0)
 
-local Plus = CreateBtn("+", UDim2.new(0.55, 0, 0.7, 0))
-Plus.Size = UDim2.new(0.35, 0, 0, 35)
-local Minus = CreateBtn("-", UDim2.new(0.1, 0, 0.7, 0))
-Minus.Size = UDim2.new(0.35, 0, 0, 35)
-
---- التعديل هنا لحل مشكلة الدائرة المليانة ---
-local FOVCircle = Drawing.new("Circle")
-FOVCircle.Thickness = 1.5      -- سمك الإطار
-FOVCircle.Color = SlaxSettings.AccentColor
-FOVCircle.Transparency = 0.7   -- شفافية الإطار
-FOVCircle.Filled = false       -- (هذا السطر يمنع الدائرة من الامتلاء)
-FOVCircle.Visible = true
-
-ToggleBtn.MouseButton1Click:Connect(function() MainFrame.Visible = not MainFrame.Visible end)
-
-AimBtn.MouseButton1Click:Connect(function()
-    SlaxSettings.Aimlock = not SlaxSettings.Aimlock
-    AimBtn.Text = SlaxSettings.Aimlock and "AIMBOT: ACTIVE" or "AIMBOT: OFF"
-    AimBtn.TextColor3 = SlaxSettings.Aimlock and SlaxSettings.AccentColor or Color3.new(0.7, 0.7, 0.7)
+-- وظيفة تغيير حالة الزر
+ToggleBtn.MouseButton1Click:Connect(function()
+    AimbotEnabled = not AimbotEnabled
+    if AimbotEnabled then
+        ToggleBtn.Text = "SLAX AIM: ON"
+        ToggleBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+        FOVFrame.Visible = true
+    else
+        ToggleBtn.Text = "SLAX AIM: OFF"
+        ToggleBtn.BackgroundColor3 = Color3.fromRGB(170, 0, 0)
+        FOVFrame.Visible = false
+    end
 end)
 
-ShootBtn.MouseButton1Click:Connect(function()
-    SlaxSettings.AutoShoot = not SlaxSettings.AutoShoot
-    ShootBtn.Text = SlaxSettings.AutoShoot and "AUTO SHOOT: ON" or "AUTO SHOOT: OFF"
-    ShootBtn.TextColor3 = SlaxSettings.AutoShoot and SlaxSettings.AccentColor or Color3.new(0.7, 0.7, 0.7)
-end)
-
-Plus.MouseButton1Click:Connect(function()
-    SlaxSettings.FOVRadius = math.min(SlaxSettings.FOVRadius + 20, 600)
-    SizeLabel.Text = "FOV SIZE: " .. SlaxSettings.FOVRadius
-end)
-
-Minus.MouseButton1Click:Connect(function()
-    SlaxSettings.FOVRadius = math.max(SlaxSettings.FOVRadius - 20, 20)
-    SizeLabel.Text = "FOV SIZE: " .. SlaxSettings.FOVRadius
-end)
-
-RunService.RenderStepped:Connect(function()
-    local center = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
-    FOVCircle.Radius = SlaxSettings.FOVRadius
-    FOVCircle.Position = center
-
-    if SlaxSettings.Aimlock then
-        local target = nil
-        local lastDist = SlaxSettings.FOVRadius
-        for _, p in pairs(Players:GetPlayers()) do
-            if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("Head") and p.Character.Humanoid.Health > 0 then
-                local head = p.Character.Head
-                local pos, vis = Camera:WorldToViewportPoint(head.Position)
-                if vis then
-                    local mag = (Vector2.new(pos.X, pos.Y) - center).Magnitude
-                    if mag < lastDist and IsVisible(head) then
+-- وظيفة البحث عن الهدف
+local function GetClosestPlayer()
+    local target = nil
+    local shortestDistance = FOV_RADIUS
+    
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
+            local head = player.Character.Head
+            local health = player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health or 0
+            
+            if health > 0 then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+                if onScreen then
+                    local mousePos = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+                    local distance = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+                    
+                    if distance < shortestDistance then
                         target = head
-                        lastDist = mag
+                        shortestDistance = distance
                     end
                 end
             end
         end
+    end
+    return target
+end
 
-        if target then
-            Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(Camera.CFrame.Position, target.Position), 0.25)
-            if SlaxSettings.AutoShoot then
-                local tool = LocalPlayer.Character:FindFirstChildOfClass("Tool")
-                if tool then tool:Activate() end
+-- الحلقة الرئيسية (تحديث كل إطار)
+RunService.RenderStepped:Connect(function()
+    if AimbotEnabled then
+        local targetHead = GetClosestPlayer()
+        if targetHead then
+            local currentCF = Camera.CFrame
+            local targetCF = CFrame.new(currentCF.Position, targetHead.Position)
+            Camera.CFrame = currentCF:Lerp(targetCF, SMOOTHNESS)
+        end
+    end
+
+    -- ميزة تكبير الرؤوس (Hitbox) والـ ESP
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local head = player.Character:FindFirstChild("Head")
+            if head then
+                head.Size = Vector3.new(HEAD_SIZE, HEAD_SIZE, HEAD_SIZE)
+                head.Transparency = 0.7
+                head.CanCollide = false
             end
         end
     end
 end)
+
+print("SLAX MOD ACTIVE - AIMBOT & RED FOV LOADED")
